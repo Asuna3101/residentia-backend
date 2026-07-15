@@ -14,11 +14,7 @@ class ComunicadosController {
 
   async publish(req, res, next) {
     try {
-      const result = await this.comunicadosService.publish(
-        req.body.comunicadoId,
-        req.user.id,
-        req.body.content
-      );
+      const result = await this.comunicadosService.publish(req.body.comunicadoId, req.user.id);
       res.status(200).json(result);
     } catch (error) { next(error); }
   }
