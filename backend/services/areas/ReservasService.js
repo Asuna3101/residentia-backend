@@ -1,12 +1,20 @@
 // services/areas/ReservasService.js — Módulo 6: Reservas con lock distribuido Redis
+// NOTA: solo `getAll`/`findByArea` están implementados con datos reales (tabla
+// `reservas`), como lectura mínima que necesita el Chatbot RAG (Módulo 7,
+// ADR-RAG-02). El resto del módulo de Áreas Comunes y Reservas queda fuera de
+// alcance de esta iteración.
 class ReservasService {
-  constructor(buildingRepository, redisClient) {
-    this.buildingRepository = buildingRepository;
+  constructor(reservaRepository, redisClient) {
+    this.reservaRepository = reservaRepository;
     this.redis = redisClient;
   }
 
   async getAll(buildingId) {
-    return [];
+    return this.reservaRepository.findAllByBuilding(buildingId);
+  }
+
+  async findByArea(buildingId, area) {
+    return this.reservaRepository.findByArea(buildingId, area);
   }
 
   async create(data, userId) {

@@ -5,9 +5,18 @@ require("dotenv").config();
 const { usuario: UserModel }  = require("../models/User");
 const redis                   = require("../db/redis");
 
+// Modelos — Módulo 7: Chatbot RAG (y datos semilla de Morosidad/Reservas que consume)
+const ChatMessageModel        = require("../models/ChatMessage");
+const ChatDocumentModel       = require("../models/ChatDocument");
+const DeudaModel              = require("../models/Deuda");
+const ReservaModel            = require("../models/Reserva");
+
 // Repositories
 const UserRepository          = require("../repositories/UserRepository");
 const BuildingRepository      = require("../repositories/BuildingRepository");
+const ChatRepository          = require("../repositories/ChatRepository");
+const DeudaRepository         = require("../repositories/DeudaRepository");
+const ReservaRepository       = require("../repositories/ReservaRepository");
 
 // Services — Módulo 1: Autenticación
 const JWTService              = require("../services/auth/JWTService");
@@ -68,8 +77,11 @@ class Container {
     // ── Repositories ─────────────────────────────────────────────────────────
     const userRepository     = new UserRepository(UserModel);
     const buildingRepository = new BuildingRepository(null); // modelo Sequelize pendiente
+    const chatRepository     = new ChatRepository(ChatMessageModel, ChatDocumentModel);
+    const deudaRepository    = new DeudaRepository(DeudaModel);
+    const reservaRepository  = new ReservaRepository(ReservaModel);
 
-    this.repositories = { userRepository, buildingRepository };
+    this.repositories = { userRepository, buildingRepository, chatRepository, deudaRepository, reservaRepository };
 
     // ── Services ─────────────────────────────────────────────────────────────
     const jwtService = new JWTService(
@@ -94,16 +106,16 @@ class Container {
     const consumosService       = new ConsumosService(buildingRepository);
     const mantenimientosService = new MantenimientosService(buildingRepository);
 
-    // Módulo 5
-    const delinquencyService = new DelinquencyService(buildingRepository);
+    // Módulo 5 (getAll respaldado por datos semilla — ver ChatRepository/README del Chatbot)
+    const delinquencyService = new DelinquencyService(deudaRepository);
 
-    // Módulo 6 (ReservasService usa Redis para lock distribuido)
+    // Módulo 6 (ReservasService usa Redis para lock distribuido; getAll respaldado por datos semilla)
     const espaciosService      = new EspaciosService(buildingRepository);
     const disponibilidadService = new DisponibilidadService(buildingRepository);
-    const reservasService      = new ReservasService(buildingRepository, redis);
+    const reservasService      = new ReservasService(reservaRepository, redis);
 
-    // Módulo 7 (usa Redis para historial de sesión)
-    const ragService = new RAGService(redis);
+    // Módulo 7 — motor RAG local (sin LLM externo), historial persistido en Postgres
+    const ragService = new RAGService(chatRepository, delinquencyService, reservasService);
 
     // Módulo 8
     const comunicadosService = new ComunicadosService();
