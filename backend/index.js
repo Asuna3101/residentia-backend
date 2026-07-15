@@ -1,5 +1,7 @@
 // Punto de entrada principal con arquitectura SOLID
-require("dotenv").config();
+// Los secretos locales viven en .env.local (ignorado por Git).
+require("dotenv").config({ path: ".env.local" });
+require("dotenv").config({ path: ".env" });
 
 const express = require("express");
 const cors = require("cors");
@@ -27,6 +29,7 @@ app.use(
       "Access-Control-Allow-Private-Network",
       "jwt-token",
       "resettoken",
+      "x-building-id",
     ],
   })
 );
