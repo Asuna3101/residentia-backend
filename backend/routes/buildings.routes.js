@@ -1,0 +1,18 @@
+// routes/buildings.routes.js — Módulo 2: Mis Edificios
+const express = require("express");
+
+function setupBuildingsRoutes(buildingController, authMiddleware) {
+  const router = express.Router();
+
+  router.get("/", authMiddleware, (req, res, next) => buildingController.getAll(req, res, next));
+  router.post("/", authMiddleware, (req, res, next) => buildingController.create(req, res, next));
+  router.get("/:id", authMiddleware, (req, res, next) => buildingController.getById(req, res, next));
+  router.put("/:id", authMiddleware, (req, res, next) => buildingController.update(req, res, next));
+  router.patch("/:id/deactivate", authMiddleware, (req, res, next) => buildingController.deactivate(req, res, next));
+  router.post("/:id/select", authMiddleware, (req, res, next) => buildingController.selectActive(req, res, next));
+  router.post("/:id/import", authMiddleware, (req, res, next) => buildingController.importUnits(req, res, next));
+
+  return router;
+}
+
+module.exports = setupBuildingsRoutes;
