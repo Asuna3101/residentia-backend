@@ -134,8 +134,9 @@ class Container {
     const mantenimientosService = new MantenimientosService(mantenimientosRepository);
     const comprobanteService    = new ComprobanteService();
 
-    // Módulo 5 (getAll respaldado por datos semilla — ver ChatRepository/README del Chatbot)
-    const delinquencyService = new DelinquencyService(deudaRepository);
+    // Módulo 5 — Gestión de Morosidad (repositorio propio `deudas`, ADR-MOR-03).
+    // emailClient se reutiliza para recordatorios (RF06 / ADR-MOR-05), mismo Circuit Breaker que Auth.
+    const delinquencyService = new DelinquencyService(deudaRepository, emailClient);
 
     // Módulo 6 (ReservasService usa Redis para lock distribuido; getAll/findByArea
     // siguen respaldando la lectura del Chatbot RAG sobre el modelo Sequelize)
