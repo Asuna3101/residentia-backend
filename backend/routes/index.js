@@ -8,6 +8,7 @@ const setupAreasRoutes       = require("./areas.routes");
 const setupChatbotRoutes     = require("./chatbot.routes");
 const setupComunicadosRoutes = require("./comunicados.routes");
 const setupDevCircuitBreakerRoutes = require("./devCircuitBreaker.routes");
+const setupDevTestHelpersRoutes = require("./devTestHelpers.routes");
 
 function setupRoutes(app, controllers, middlewares) {
   const { authMiddleware, requireRole } = middlewares;
@@ -39,6 +40,7 @@ function setupRoutes(app, controllers, middlewares) {
   // Demo del Circuit Breaker (0.8.6) — solo fuera de producción
   if (process.env.NODE_ENV !== "production") {
     app.use("/dev/email-provider", setupDevCircuitBreakerRoutes());
+    app.use("/dev/test-helpers", setupDevTestHelpersRoutes());
   }
 
   // Manejador de errores global
