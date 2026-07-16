@@ -17,6 +17,10 @@ const deuda = sequelize.define("deudas", {
     type: DataTypes.STRING(150),
     allowNull: false,
   },
+  residenteEmail: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
   unidad: {
     type: DataTypes.STRING(50),
     allowNull: false,
@@ -38,6 +42,10 @@ const deuda = sequelize.define("deudas", {
     type: DataTypes.ENUM("pendiente", "pagado"),
     allowNull: false,
     defaultValue: "pendiente",
+  },
+  fechaPago: {
+    type: DataTypes.DATE,
+    allowNull: true,
   },
 }, {
   timestamps: false,
