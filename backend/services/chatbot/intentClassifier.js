@@ -9,6 +9,8 @@ const KEYWORDS = {
   consulta_morosidad: [
     "moros", "deuda", "adeuda", "pendient", "atras", "cuota", "vencid", "debe", "deben", "pagar",
   ],
+  consulta_pagos: ["recibo", "comprobante", "boleta", "abon", "pago"],
+  consulta_fondo: ["fondo"],
   consulta_reservas: [
     "reserva", "disponib", "area comun", "areas comunes", "quincho", "salon", "gimnasio",
     "piscina", "parrilla", "bbq", "horario",
@@ -60,14 +62,26 @@ function classify(message) {
   if (tokens.length === 0) return { intent: "desconocido", entity };
 
   const isMorosidad = matchesAny(normalized, KEYWORDS.consulta_morosidad);
+  const isPagos = matchesAny(normalized, KEYWORDS.consulta_pagos);
+  const isFondo = matchesAny(normalized, KEYWORDS.consulta_fondo);
   const isReservas = matchesAny(normalized, KEYWORDS.consulta_reservas);
   const isDocumento = matchesAny(normalized, KEYWORDS.consulta_documento);
   const isSaludo = matchesAny(normalized, KEYWORDS.saludo);
   const isResumen = normalized.includes("resum");
 
   if (isResumen && isMorosidad) return { intent: "resumen_morosidad", entity };
+  if (isResumen && isPagos) return { intent: "resumen_pagos", entity };
+  // Igual que abajo con isFondo/isReservas: "resumen del fondo de reserva"
+  // contiene "reserva", así que sin esta prioridad caería en resumen_reservas.
+  // No existe un intent "resumen_fondo" propio (el saldo del fondo ya es un
+  // valor agregado único, no requiere una variante de resumen aparte).
+  if (isResumen && isFondo) return { intent: "consulta_fondo", entity };
   if (isResumen && isReservas) return { intent: "resumen_reservas", entity };
+  // isFondo se evalúa antes que isReservas: "fondo de reserva" contiene la
+  // palabra "reserva" y sin esta prioridad se clasificaría como consulta_reservas.
+  if (isFondo) return { intent: "consulta_fondo", entity };
   if (isMorosidad) return { intent: "consulta_morosidad", entity };
+  if (isPagos) return { intent: "consulta_pagos", entity };
   if (isReservas) return { intent: "consulta_reservas", entity };
   if (isDocumento) return { intent: "consulta_documento", entity };
   if (isSaludo && tokens.length <= 4) return { intent: "saludo", entity: null };

@@ -144,8 +144,9 @@ class Container {
     const disponibilidadService = new DisponibilidadService(commonAreaRepository, reservaRepository, redis);
     const reservasService      = new ReservasService(reservaRepository, redis, commonAreaRepository, disponibilidadService);
 
-    // Módulo 7 — motor RAG local (sin LLM externo), historial persistido en Postgres
-    const ragService = new RAGService(chatRepository, delinquencyService, reservasService);
+    // Módulo 7 — motor RAG local (sin LLM externo), historial persistido en Postgres.
+    // recibosService/fondoService habilitan las consultas de pagos y fondo de reserva.
+    const ragService = new RAGService(chatRepository, delinquencyService, reservasService, recibosService, fondoService);
 
     // Módulo 8
     const comunicadosService = new ComunicadosService();

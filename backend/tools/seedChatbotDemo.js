@@ -10,6 +10,12 @@ const sequelize = require("../config/database");
 const Deuda = require("../models/Deuda");
 const Reserva = require("../models/Reserva");
 const ChatDocument = require("../models/ChatDocument");
+const pool = require("../db/pool");
+const UnitRepository = require("../repositories/UnitRepository");
+const RecibosRepository = require("../repositories/financial/RecibosRepository");
+const FondoRepository = require("../repositories/financial/FondoRepository");
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const REGLAMENTO = `Reglamento Interno de Convivencia
 
@@ -44,6 +50,44 @@ Se informa a todos los residentes que los días martes y jueves de la próxima s
 realizará mantenimiento preventivo del ascensor del edificio A, en el horario de 09:00 a
 13:00 horas. Durante ese periodo, se recomienda utilizar las escaleras o el ascensor del
 edificio B. Agradecemos su comprensión.`;
+
+// Recibos y fondo de reserva requieren un edificio y unidades reales (FKs UUID),
+// a diferencia de Deuda/Reserva que aceptan cualquier buildingId como string.
+async function seedFinancial(buildingId) {
+  const NUMEROS = ["302", "105", "410", "201"];
+  const unitRepository = new UnitRepository();
+  await unitRepository.bulkInsert(buildingId, NUMEROS.map((numero) => ({ numero })));
+  const units = await unitRepository.findByBuilding(buildingId);
+  const unitByNumero = Object.fromEntries(units.map((u) => [u.numero, u.id]));
+
+  // ADVERTENCIA: esto borra TODOS los recibos/fondo_movimientos del buildingId dado,
+  // no solo datos de demo — no correr este script contra un edificio con datos reales.
+  await pool.query("DELETE FROM recibos WHERE building_id = $1", [buildingId]);
+  await pool.query("DELETE FROM fondo_movimientos WHERE building_id = $1", [buildingId]);
+
+  const recibosRepository = new RecibosRepository();
+  const RECIBOS_DEMO = [
+    { numero: "302", periodo: "2026-06", monto: 450, fechaVencimiento: "2026-06-10", abonado: 0 },
+    { numero: "105", periodo: "2026-07", monto: 450, fechaVencimiento: "2026-07-10", abonado: 450 },
+    { numero: "410", periodo: "2026-07", monto: 450, fechaVencimiento: "2026-07-10", abonado: 200 },
+    { numero: "201", periodo: "2026-07", monto: 450, fechaVencimiento: "2026-08-05", abonado: 0 },
+  ];
+  for (const r of RECIBOS_DEMO) {
+    const unitId = unitByNumero[r.numero];
+    if (!unitId) continue;
+    const created = await recibosRepository.create(buildingId, {
+      unitId, periodo: r.periodo, monto: r.monto, fechaVencimiento: r.fechaVencimiento,
+    });
+    if (r.abonado > 0) await recibosRepository.registrarPago(buildingId, created.id, r.abonado);
+  }
+
+  const fondoRepository = new FondoRepository();
+  await fondoRepository.registrarMovimiento(buildingId, { tipo: "aporte", monto: 5000, descripcion: "Cuota extraordinaria", fecha: "2026-07-01" });
+  await fondoRepository.registrarMovimiento(buildingId, { tipo: "aporte", monto: 3000, descripcion: "Aporte mensual", fecha: "2026-07-10" });
+  await fondoRepository.registrarMovimiento(buildingId, { tipo: "retiro", monto: 1500, descripcion: "Mantenimiento ascensor", fecha: "2026-07-12" });
+
+  console.log(`  - ${RECIBOS_DEMO.length} recibos, 3 movimientos de fondo de reserva`);
+}
 
 async function run() {
   const buildingId = process.argv[2] || "demo";
@@ -80,6 +124,22 @@ async function run() {
 
     console.log(`✓ Datos de demostración del chatbot creados para buildingId="${buildingId}"`);
     console.log("  - 5 deudas, 4 reservas, 3 documentos (reglamento, acta, comunicado)");
+
+    if (UUID_RE.test(buildingId)) {
+      const { rows } = await pool.query("SELECT id FROM buildings WHERE id = $1", [buildingId]);
+      if (rows.length > 0) {
+        await seedFinancial(buildingId);
+      } else {
+        console.log(`⚠ No se sembraron recibos/fondo: no existe un edificio con id="${buildingId}".`);
+      }
+    } else {
+      console.log(
+        `⚠ No se sembraron recibos/fondo: "${buildingId}" no es un UUID real de edificio ` +
+        `(recibos/fondo requieren un edificio y unidades reales). Crea un edificio desde la UI y ` +
+        `vuelve a correr: node tools/seedChatbotDemo.js <uuid-del-edificio>`
+      );
+    }
+
     process.exit(0);
   } catch (err) {
     console.error("✗ Error creando datos de demostración:", err);
