@@ -58,11 +58,11 @@ async function run() {
     await ChatDocument.destroy({ where: { buildingId } });
 
     await Deuda.bulkCreate([
-      { buildingId, residente: "Carla Muñoz", unidad: "302", monto: 85000, periodo: "2026-05", diasAtraso: 68, estado: "pendiente" },
-      { buildingId, residente: "Jorge Ibáñez", unidad: "105", monto: 45000, periodo: "2026-06", diasAtraso: 30, estado: "pendiente" },
-      { buildingId, residente: "Marcela Rojas", unidad: "410", monto: 130000, periodo: "2026-04", diasAtraso: 95, estado: "pendiente" },
-      { buildingId, residente: "Felipe Soto", unidad: "201", monto: 45000, periodo: "2026-06", diasAtraso: 5, estado: "pendiente" },
-      { buildingId, residente: "Andrea Vidal", unidad: "509", monto: 45000, periodo: "2026-06", diasAtraso: 0, estado: "pagado" },
+      { buildingId, residente: "Carla Muñoz", residenteEmail: "carla.munoz@example.com", unidad: "302", monto: 85000, periodo: "2026-05", diasAtraso: 68, estado: "pendiente" },
+      { buildingId, residente: "Jorge Ibáñez", residenteEmail: "jorge.ibanez@example.com", unidad: "105", monto: 45000, periodo: "2026-06", diasAtraso: 30, estado: "pendiente" },
+      { buildingId, residente: "Marcela Rojas", residenteEmail: "marcela.rojas@example.com", unidad: "410", monto: 130000, periodo: "2026-04", diasAtraso: 95, estado: "pendiente" },
+      { buildingId, residente: "Felipe Soto", residenteEmail: "felipe.soto@example.com", unidad: "201", monto: 45000, periodo: "2026-06", diasAtraso: 5, estado: "pendiente" },
+      { buildingId, residente: "Andrea Vidal", residenteEmail: "andrea.vidal@example.com", unidad: "509", monto: 45000, periodo: "2026-06", diasAtraso: 0, estado: "pagado" },
     ]);
 
     await Reserva.bulkCreate([
