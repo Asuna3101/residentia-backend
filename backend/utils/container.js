@@ -2,8 +2,8 @@
 require("dotenv").config();
 
 // Infraestructura
-const { usuario: UserModel }  = require("../models/User");
 const redis                   = require("../db/redis");
+const emailClient              = require("../services/email/emailClient");
 
 // Modelos — Módulo 7: Chatbot RAG (y datos semilla de Morosidad/Reservas que consume)
 const ChatMessageModel        = require("../models/ChatMessage");
@@ -12,8 +12,12 @@ const DeudaModel              = require("../models/Deuda");
 const ReservaModel            = require("../models/Reserva");
 
 // Repositories
-const UserRepository          = require("../repositories/UserRepository");
-const BuildingRepository      = require("../repositories/BuildingRepository");
+const UserRepository              = require("../repositories/UserRepository");
+const BuildingRepository          = require("../repositories/BuildingRepository");
+const InvitationRepository        = require("../repositories/InvitationRepository");
+const BuildingAssignmentRepository = require("../repositories/BuildingAssignmentRepository");
+const UnitRepository              = require("../repositories/UnitRepository");
+const AuditLogRepository          = require("../repositories/AuditLogRepository");
 const ChatRepository          = require("../repositories/ChatRepository");
 const DeudaRepository         = require("../repositories/DeudaRepository");
 const ReservaRepository       = require("../repositories/ReservaRepository");
@@ -62,6 +66,7 @@ const ComunicadosController   = require("../controllers/comunicados/ComunicadosC
 
 // Middlewares
 const createAuthMiddleware    = require("../middlewares/authMiddleware");
+const requireRole              = require("../middlewares/roleMiddleware");
 const errorHandler            = require("../middlewares/errorHandler");
 
 class Container {
@@ -75,13 +80,20 @@ class Container {
 
   _init() {
     // ── Repositories ─────────────────────────────────────────────────────────
-    const userRepository     = new UserRepository(UserModel);
-    const buildingRepository = new BuildingRepository(null); // modelo Sequelize pendiente
+    const userRepository              = new UserRepository();
+    const buildingRepository          = new BuildingRepository();
+    const invitationRepository        = new InvitationRepository();
+    const buildingAssignmentRepository = new BuildingAssignmentRepository();
+    const unitRepository              = new UnitRepository();
+    const auditLogRepository          = new AuditLogRepository();
     const chatRepository     = new ChatRepository(ChatMessageModel, ChatDocumentModel);
     const deudaRepository    = new DeudaRepository(DeudaModel);
     const reservaRepository  = new ReservaRepository(ReservaModel);
 
-    this.repositories = { userRepository, buildingRepository, chatRepository, deudaRepository, reservaRepository };
+    this.repositories = {
+      userRepository, buildingRepository, invitationRepository, buildingAssignmentRepository,
+      unitRepository, auditLogRepository, chatRepository, deudaRepository, reservaRepository,
+    };
 
     // ── Services ─────────────────────────────────────────────────────────────
     const jwtService = new JWTService(
@@ -90,12 +102,12 @@ class Container {
     );
 
     // Módulo 1
-    const authService       = new AuthService(userRepository, jwtService);
-    const invitationService = new InvitationService(userRepository);
+    const authService       = new AuthService(userRepository, jwtService, auditLogRepository, emailClient);
+    const invitationService = new InvitationService(userRepository, invitationRepository, emailClient);
 
     // Módulo 2
-    const buildingService   = new BuildingService(buildingRepository);
-    const importService     = new ImportService(buildingRepository);
+    const buildingService   = new BuildingService(buildingRepository, auditLogRepository);
+    const importService     = new ImportService(unitRepository);
 
     // Módulo 3 (usa Redis para caché)
     const dashboardService  = new DashboardService(buildingRepository, redis);
@@ -133,8 +145,8 @@ class Container {
 
     // ── Controllers ──────────────────────────────────────────────────────────
     this.controllers = {
-      authController:        new AuthController(authService),
-      buildingController:    new BuildingController(buildingService),
+      authController:        new AuthController(authService, invitationService),
+      buildingController:    new BuildingController(buildingService, importService),
       dashboardController:   new DashboardController(dashboardService),
       financialController:   new FinancialController(recibosService, fondoService, consumosService, mantenimientosService),
       delinquencyController: new DelinquencyController(delinquencyService),
@@ -146,6 +158,7 @@ class Container {
     // ── Middlewares ───────────────────────────────────────────────────────────
     this.middlewares = {
       authMiddleware: createAuthMiddleware(jwtService),
+      requireRole,
       errorHandler,
     };
   }

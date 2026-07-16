@@ -5,6 +5,7 @@ require("dotenv").config({ path: ".env" });
 
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const sequelize = require("./config/database");
 const Container = require("./utils/container");
 const setupRoutes = require("./routes/index");
@@ -13,27 +14,23 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 // Middlewares globales
+// ADR-AUT-06: el JWT viaja en cookie HttpOnly, por eso CORS necesita origin explícito + credentials.
 app.use(
   cors({
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: [
       "Content-Type",
-      "Authorization",
       "Origin",
       "X-Requested-With",
       "Accept",
-      "Access-Control-Allow-Headers",
-      "Access-Control-Allow-Origin",
-      "Access-Control-Allow-Methods",
-      "Access-Control-Allow-Credentials",
-      "Access-Control-Allow-Private-Network",
-      "jwt-token",
-      "resettoken",
       "x-building-id",
     ],
   })
 );
 app.use(express.json());
+app.use(cookieParser());
 
 // Inyección de dependencias centralizada (DIP)
 const container = new Container();
@@ -63,8 +60,13 @@ async function startServer() {
     console.log(`✓ Servidor ResidentIA corriendo en puerto ${PORT}`);
     console.log(`✓ Rutas disponibles:`);
     console.log(`  - POST   /auth/login`);
-    console.log(`  - POST   /auth/register`);
-    console.log(`  - GET    /auth/profile (requiere token)`);
+    console.log(`  - POST   /auth/logout`);
+    console.log(`  - POST   /auth/invite (super_admin)`);
+    console.log(`  - GET    /auth/invitation?token=`);
+    console.log(`  - POST   /auth/accept-invite`);
+    console.log(`  - POST   /auth/forgot-password`);
+    console.log(`  - POST   /auth/reset-password`);
+    console.log(`  - GET    /auth/profile (requiere sesión)`);
     console.log(`✓ Health check: http://localhost:${PORT}/health`);
     app.listen(PORT);
   } catch (error) {

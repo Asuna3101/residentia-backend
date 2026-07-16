@@ -1,12 +1,13 @@
 // controllers/buildings/BuildingController.js — Módulo 2: Mis Edificios
 class BuildingController {
-  constructor(buildingService) {
+  constructor(buildingService, importService) {
     this.buildingService = buildingService;
+    this.importService = importService;
   }
 
   async getAll(req, res, next) {
     try {
-      const buildings = await this.buildingService.getAllByAdmin(req.user.id);
+      const buildings = await this.buildingService.getAllByAdmin(req.user);
       res.status(200).json({ buildings });
     } catch (error) {
       next(error);
@@ -24,7 +25,7 @@ class BuildingController {
 
   async getById(req, res, next) {
     try {
-      const building = await this.buildingService.getById(req.params.id, req.user.id);
+      const building = await this.buildingService.getById(req.params.id, req.user);
       res.status(200).json({ building });
     } catch (error) {
       next(error);
@@ -33,7 +34,7 @@ class BuildingController {
 
   async update(req, res, next) {
     try {
-      const building = await this.buildingService.update(req.params.id, req.user.id, req.body);
+      const building = await this.buildingService.update(req.params.id, req.user, req.body);
       res.status(200).json({ building });
     } catch (error) {
       next(error);
@@ -42,7 +43,7 @@ class BuildingController {
 
   async deactivate(req, res, next) {
     try {
-      await this.buildingService.deactivate(req.params.id, req.user.id);
+      await this.buildingService.deactivate(req.params.id, req.user);
       res.status(200).json({ message: "Edificio desactivado" });
     } catch (error) {
       next(error);
@@ -51,8 +52,8 @@ class BuildingController {
 
   async selectActive(req, res, next) {
     try {
-      await this.buildingService.setActive(req.params.id, req.user.id);
-      res.status(200).json({ message: "Edificio activo actualizado" });
+      const building = await this.buildingService.setActive(req.params.id, req.user);
+      res.status(200).json({ building });
     } catch (error) {
       next(error);
     }
@@ -60,7 +61,7 @@ class BuildingController {
 
   async importUnits(req, res, next) {
     try {
-      const result = await this.buildingService.importUnitsFromExcel(req.params.id, req.file);
+      const result = await this.importService.processExcel(req.params.id, req.file);
       res.status(200).json(result);
     } catch (error) {
       next(error);
