@@ -2,9 +2,10 @@
 const RUC_REGEX = /^\d{11}$/;
 
 class BuildingService {
-  constructor(buildingRepository, auditLogRepository) {
+  constructor(buildingRepository, auditLogRepository, unitRepository) {
     this.buildingRepository = buildingRepository;
     this.auditLogRepository = auditLogRepository;
+    this.unitRepository = unitRepository;
   }
 
   async getAllByAdmin(user) {
@@ -103,6 +104,11 @@ class BuildingService {
       throw Object.assign(new Error("Este edificio está inactivo"), { statusCode: 400 });
     }
     return building;
+  }
+
+  async getUnits(buildingId, user) {
+    await this.getById(buildingId, user);
+    return this.unitRepository.findByBuilding(buildingId);
   }
 }
 

@@ -21,6 +21,8 @@ const AuditLogRepository          = require("../repositories/AuditLogRepository"
 const ChatRepository          = require("../repositories/ChatRepository");
 const DeudaRepository         = require("../repositories/DeudaRepository");
 const ReservaRepository       = require("../repositories/ReservaRepository");
+const ConsumosRepository      = require("../repositories/financial/ConsumosRepository");
+const MantenimientosRepository = require("../repositories/financial/MantenimientosRepository");
 
 // Services — Módulo 1: Autenticación
 const JWTService              = require("../services/auth/JWTService");
@@ -89,10 +91,13 @@ class Container {
     const chatRepository     = new ChatRepository(ChatMessageModel, ChatDocumentModel);
     const deudaRepository    = new DeudaRepository(DeudaModel);
     const reservaRepository  = new ReservaRepository(ReservaModel);
+    const consumosRepository       = new ConsumosRepository();
+    const mantenimientosRepository = new MantenimientosRepository();
 
     this.repositories = {
       userRepository, buildingRepository, invitationRepository, buildingAssignmentRepository,
       unitRepository, auditLogRepository, chatRepository, deudaRepository, reservaRepository,
+      consumosRepository, mantenimientosRepository,
     };
 
     // ── Services ─────────────────────────────────────────────────────────────
@@ -106,7 +111,7 @@ class Container {
     const invitationService = new InvitationService(userRepository, invitationRepository, emailClient);
 
     // Módulo 2
-    const buildingService   = new BuildingService(buildingRepository, auditLogRepository);
+    const buildingService   = new BuildingService(buildingRepository, auditLogRepository, unitRepository);
     const importService     = new ImportService(unitRepository);
 
     // Módulo 3 (usa Redis para caché)
@@ -115,8 +120,8 @@ class Container {
     // Módulo 4
     const recibosService        = new RecibosService(buildingRepository);
     const fondoService          = new FondoService(buildingRepository);
-    const consumosService       = new ConsumosService(buildingRepository);
-    const mantenimientosService = new MantenimientosService(buildingRepository);
+    const consumosService       = new ConsumosService(consumosRepository);
+    const mantenimientosService = new MantenimientosService(mantenimientosRepository);
 
     // Módulo 5 (getAll respaldado por datos semilla — ver ChatRepository/README del Chatbot)
     const delinquencyService = new DelinquencyService(deudaRepository);

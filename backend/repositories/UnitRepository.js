@@ -2,6 +2,17 @@
 const pool = require("../db/pool");
 
 class UnitRepository {
+  async findByBuilding(buildingId) {
+    const { rows } = await pool.query(
+      `SELECT id, piso, numero, tipo, propietario_nombre
+       FROM units
+       WHERE building_id = $1 AND is_active = true
+       ORDER BY piso, numero`,
+      [buildingId]
+    );
+    return rows;
+  }
+
   async countByBuilding(buildingId) {
     const { rows } = await pool.query(
       "SELECT COUNT(*)::int AS total FROM units WHERE building_id = $1",
