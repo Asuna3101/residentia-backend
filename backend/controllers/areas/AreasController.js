@@ -22,36 +22,72 @@ class AreasController {
 
   async updateArea(req, res, next) {
     try {
-      const area = await this.espaciosService.update(req.params.id, req.body);
+      const area = await this.espaciosService.update(req.headers["x-building-id"], req.params.id, req.body);
       res.status(200).json({ area });
+    } catch (error) { next(error); }
+  }
+
+  async getCocheras(req, res, next) {
+    try {
+      const cocheras = await this.espaciosService.getCocheras(req.headers["x-building-id"]);
+      res.status(200).json({ cocheras });
+    } catch (error) { next(error); }
+  }
+
+  async createCochera(req, res, next) {
+    try {
+      const cochera = await this.espaciosService.createCochera(req.headers["x-building-id"], req.body);
+      res.status(201).json({ cochera });
+    } catch (error) { next(error); }
+  }
+
+  async assignCochera(req, res, next) {
+    try {
+      const cochera = await this.espaciosService.assignCochera(
+        req.headers["x-building-id"],
+        req.params.id,
+        req.body.unidadId
+      );
+      res.status(200).json({ cochera });
     } catch (error) { next(error); }
   }
 
   async getAvailability(req, res, next) {
     try {
-      const slots = await this.disponibilidadService.getSlots(req.params.id, req.query);
-      res.status(200).json({ slots });
+      const horarios = await this.disponibilidadService.getSlots(
+        req.headers["x-building-id"],
+        req.params.id,
+        req.query
+      );
+      res.status(200).json({ horarios });
     } catch (error) { next(error); }
   }
 
   async getReservations(req, res, next) {
     try {
-      const reservations = await this.reservasService.getAll(req.headers["x-building-id"]);
-      res.status(200).json({ reservations });
+      const reservas = await this.reservasService.list(req.headers["x-building-id"], req.query);
+      res.status(200).json({ reservas });
     } catch (error) { next(error); }
   }
 
   async createReservation(req, res, next) {
     try {
       // ReservasService usa lock Redis para evitar solapamientos
-      const reservation = await this.reservasService.create(req.body, req.user.id);
-      res.status(201).json({ reservation });
+      const reserva = await this.reservasService.create(req.headers["x-building-id"], req.body);
+      res.status(201).json({ reserva });
+    } catch (error) { next(error); }
+  }
+
+  async updateReservation(req, res, next) {
+    try {
+      const reserva = await this.reservasService.update(req.headers["x-building-id"], req.params.id, req.body);
+      res.status(200).json({ reserva });
     } catch (error) { next(error); }
   }
 
   async cancelReservation(req, res, next) {
     try {
-      await this.reservasService.cancel(req.params.id, req.user.id);
+      await this.reservasService.cancel(req.headers["x-building-id"], req.params.id);
       res.status(200).json({ message: "Reserva cancelada" });
     } catch (error) { next(error); }
   }
