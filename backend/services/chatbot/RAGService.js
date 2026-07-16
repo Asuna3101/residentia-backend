@@ -1,16 +1,22 @@
-// services/chatbot/RAGService.js — Módulo 7: Chatbot RAG (motor local, sin LLM externo)
+// services/chatbot/RAGService.js — Módulo 7: Chatbot RAG (motor local, con generación opcional vía OpenAI)
 //
 // Arquitectura (ADR-RAG-01/02/03/07): la "recuperación" combina datos estructurados
 // (deudas, reservas — vía servicios de otros módulos, ADR-RAG-02) y documentos
 // (reglamentos/actas/comunicados — vía ChatRepository, búsqueda por palabras clave).
-// La "generación" es local, con plantillas en español, sin llamar a ningún proveedor
-// de IA externo. Cada acceso a una fuente está protegido con timeout + manejo de
-// excepciones (TACT-01: disponibilidad/degradación).
+// La "generación" es local por defecto (plantillas en español). Si hay OPENAI_API_KEY
+// configurada (uso personal/local, nunca comiteada), la respuesta ya calculada con
+// datos reales se redacta de nuevo vía OpenAI — respetando ADR-RAG-01 (recuperación y
+// generación separadas): la recuperación no cambia, solo se reformula el texto final,
+// sin permitir que el modelo agregue datos que no vinieron de las fuentes del sistema.
+// Cada acceso a una fuente está protegido con timeout + manejo de excepciones
+// (TACT-01: disponibilidad/degradación); si OpenAI falla o no está configurado, se usa
+// la respuesta local sin bloquear al usuario.
 const { classify, extractArea, looksLikeFollowUp } = require("./intentClassifier");
 const { normalize } = require("../../utils/textNormalize");
 const { withTimeout } = require("../../utils/withTimeout");
 
 const DATA_TIMEOUT_MS = 4000;
+const OPENAI_TIMEOUT_MS = 8000;
 const FOLLOW_UP_INTENTS = ["consulta_morosidad", "consulta_reservas"];
 
 class RAGService {
@@ -18,6 +24,8 @@ class RAGService {
     this.chatRepository = chatRepository;
     this.delinquencyService = delinquencyService;
     this.reservasService = reservasService;
+    this.openaiApiKey = process.env.OPENAI_API_KEY;
+    this.openaiModel = process.env.OPENAI_MODEL || "gpt-4o-mini";
   }
 
   async chat(message, buildingId, userId) {
@@ -66,7 +74,60 @@ class RAGService {
         result = this._handleDesconocido();
     }
 
+    // La reformulación por OpenAI solo aplica cuando hubo una fuente real consultada
+    // (deudas, reservas o documentos) — el saludo y las respuestas "sin información" quedan igual.
+    if (result.source && result.answer) {
+      const reformulada = await this._maybeEnhanceWithOpenAI(question, result.answer);
+      result = { ...result, answer: reformulada };
+    }
+
     return this._respond({ buildingId, userId, question, intent, ...result });
+  }
+
+  // Reformula localmente la respuesta ya calculada (con datos reales) usando OpenAI,
+  // sin permitirle agregar información nueva. Si no hay API key o la llamada falla,
+  // devuelve la respuesta local sin cambios (degradación elegante, TACT-01).
+  async _maybeEnhanceWithOpenAI(question, answer) {
+    if (!this.openaiApiKey) return answer;
+
+    const prompt = [
+      "Eres el asistente virtual de ResidentIA, una plataforma de administración de edificios.",
+      "Tienes una pregunta del administrador y una respuesta ya calculada con datos reales del sistema.",
+      "Redacta de nuevo esa respuesta en español, clara y profesional, SIN agregar ningún dato,",
+      "nombre, monto o fecha que no esté ya presente en la respuesta original. No inventes información.",
+      "Si la respuesta original indica que no hay datos disponibles, mantén ese mismo mensaje.",
+      `Pregunta: ${question}`,
+      `Respuesta con los datos reales: ${answer}`,
+    ].join("\n");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
+    try {
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${this.openaiApiKey}`,
+        },
+        body: JSON.stringify({
+          model: this.openaiModel,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.3,
+          max_tokens: 400,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) return answer;
+      const data = await response.json().catch(() => null);
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      return content || answer;
+    } catch (err) {
+      console.error("No se pudo reformular con OpenAI, se usa la respuesta local:", err.message);
+      return answer;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   async indexDocuments({ title, category, content }, buildingId) {

@@ -10,6 +10,7 @@ const sequelize = require("./config/database");
 const pool = require("./db/pool");
 const Container = require("./utils/container");
 const setupRoutes = require("./routes/index");
+const { ensureReservasConstraints } = require("./db/postSyncConstraints");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -69,6 +70,7 @@ async function startServer() {
   try {
     await sequelize.authenticate();
     await sequelize.sync({ alter: true });
+    await ensureReservasConstraints();
     console.log("✓ Conexión exitosa a la BD");
     console.log(`✓ Servidor ResidentIA corriendo en puerto ${PORT}`);
     console.log(`✓ Rutas disponibles:`);
