@@ -1,44 +1,54 @@
 // controllers/financial/FinancialController.js — Módulo 4: Financiero
 class FinancialController {
-  constructor(recibosService, fondoService, consumosService, mantenimientosService) {
+  constructor(recibosService, fondoService, consumosService, mantenimientosService, comprobanteService) {
     this.recibosService = recibosService;
     this.fondoService = fondoService;
     this.consumosService = consumosService;
     this.mantenimientosService = mantenimientosService;
+    this.comprobanteService = comprobanteService;
   }
 
-  async getReceipts(req, res, next) {
+  async getRecibos(req, res, next) {
     try {
-      const receipts = await this.recibosService.getAll(req.headers["x-building-id"]);
-      res.status(200).json({ receipts });
+      const recibos = await this.recibosService.getAll(req.headers["x-building-id"], req.query.periodo);
+      res.status(200).json({ recibos });
     } catch (error) { next(error); }
   }
 
-  async createReceipt(req, res, next) {
+  async createRecibo(req, res, next) {
     try {
-      const receipt = await this.recibosService.create(req.headers["x-building-id"], req.body);
-      res.status(201).json({ receipt });
+      const recibo = await this.recibosService.create(req.headers["x-building-id"], req.body);
+      res.status(201).json(recibo);
     } catch (error) { next(error); }
   }
 
-  async getReceiptById(req, res, next) {
+  async registrarPago(req, res, next) {
     try {
-      const receipt = await this.recibosService.getById(req.params.id);
-      res.status(200).json({ receipt });
+      const recibo = await this.recibosService.registrarPago(req.headers["x-building-id"], req.params.id, req.body.monto);
+      res.status(200).json(recibo);
     } catch (error) { next(error); }
   }
 
-  async getFunds(req, res, next) {
+  async getComprobante(req, res, next) {
     try {
-      const funds = await this.fondoService.getBalance(req.headers["x-building-id"]);
-      res.status(200).json({ funds });
+      const recibo = await this.recibosService.getById(req.headers["x-building-id"], req.params.id);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename=comprobante-${recibo.id}.pdf`);
+      this.comprobanteService.generate(recibo, res);
     } catch (error) { next(error); }
   }
 
-  async registerFundMovement(req, res, next) {
+  async getFondoMovimientos(req, res, next) {
     try {
-      const movement = await this.fondoService.registerMovement(req.headers["x-building-id"], req.body);
-      res.status(201).json({ movement });
+      const movimientos = await this.fondoService.getMovimientos(req.headers["x-building-id"], req.query.tipo);
+      res.status(200).json({ movimientos });
+    } catch (error) { next(error); }
+  }
+
+  async registrarMovimientoFondo(req, res, next) {
+    try {
+      const movimiento = await this.fondoService.registrarMovimiento(req.headers["x-building-id"], req.body);
+      res.status(201).json(movimiento);
     } catch (error) { next(error); }
   }
 

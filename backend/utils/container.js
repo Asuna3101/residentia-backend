@@ -23,6 +23,8 @@ const DeudaRepository         = require("../repositories/DeudaRepository");
 const ReservaRepository       = require("../repositories/ReservaRepository");
 const ConsumosRepository      = require("../repositories/financial/ConsumosRepository");
 const MantenimientosRepository = require("../repositories/financial/MantenimientosRepository");
+const RecibosRepository       = require("../repositories/financial/RecibosRepository");
+const FondoRepository         = require("../repositories/financial/FondoRepository");
 
 // Services — Módulo 1: Autenticación
 const JWTService              = require("../services/auth/JWTService");
@@ -41,6 +43,7 @@ const RecibosService          = require("../services/financial/RecibosService");
 const FondoService            = require("../services/financial/FondoService");
 const ConsumosService         = require("../services/financial/ConsumosService");
 const MantenimientosService   = require("../services/financial/MantenimientosService");
+const ComprobanteService      = require("../services/financial/ComprobanteService");
 
 // Services — Módulo 5: Morosidad
 const DelinquencyService      = require("../services/delinquency/DelinquencyService");
@@ -93,11 +96,13 @@ class Container {
     const reservaRepository  = new ReservaRepository(ReservaModel);
     const consumosRepository       = new ConsumosRepository();
     const mantenimientosRepository = new MantenimientosRepository();
+    const recibosRepository       = new RecibosRepository();
+    const fondoRepository         = new FondoRepository();
 
     this.repositories = {
       userRepository, buildingRepository, invitationRepository, buildingAssignmentRepository,
       unitRepository, auditLogRepository, chatRepository, deudaRepository, reservaRepository,
-      consumosRepository, mantenimientosRepository,
+      consumosRepository, mantenimientosRepository, recibosRepository, fondoRepository,
     };
 
     // ── Services ─────────────────────────────────────────────────────────────
@@ -118,10 +123,11 @@ class Container {
     const dashboardService  = new DashboardService(buildingRepository, redis);
 
     // Módulo 4
-    const recibosService        = new RecibosService(buildingRepository);
-    const fondoService          = new FondoService(buildingRepository);
+    const recibosService        = new RecibosService(recibosRepository);
+    const fondoService          = new FondoService(fondoRepository);
     const consumosService       = new ConsumosService(consumosRepository);
     const mantenimientosService = new MantenimientosService(mantenimientosRepository);
+    const comprobanteService    = new ComprobanteService();
 
     // Módulo 5 — Gestión de Morosidad (repositorio propio `deudas`, ADR-MOR-03).
     // emailClient se reutiliza para recordatorios (RF06 / ADR-MOR-05), mismo Circuit Breaker que Auth.
@@ -142,7 +148,7 @@ class Container {
       jwtService, authService, invitationService,
       buildingService, importService,
       dashboardService,
-      recibosService, fondoService, consumosService, mantenimientosService,
+      recibosService, fondoService, consumosService, mantenimientosService, comprobanteService,
       delinquencyService,
       espaciosService, disponibilidadService, reservasService,
       ragService,
@@ -154,7 +160,7 @@ class Container {
       authController:        new AuthController(authService, invitationService),
       buildingController:    new BuildingController(buildingService, importService),
       dashboardController:   new DashboardController(dashboardService),
-      financialController:   new FinancialController(recibosService, fondoService, consumosService, mantenimientosService),
+      financialController:   new FinancialController(recibosService, fondoService, consumosService, mantenimientosService, comprobanteService),
       delinquencyController: new DelinquencyController(delinquencyService),
       areasController:       new AreasController(espaciosService, disponibilidadService, reservasService),
       chatbotController:     new ChatbotController(ragService),

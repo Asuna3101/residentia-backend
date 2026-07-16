@@ -4,14 +4,15 @@ const express = require("express");
 function setupFinancialRoutes(financialController, authMiddleware) {
   const router = express.Router();
 
-  // Recibos
-  router.get("/receipts", authMiddleware, (req, res, next) => financialController.getReceipts(req, res, next));
-  router.post("/receipts", authMiddleware, (req, res, next) => financialController.createReceipt(req, res, next));
-  router.get("/receipts/:id", authMiddleware, (req, res, next) => financialController.getReceiptById(req, res, next));
+  // Recibos e Ingresos
+  router.get("/recibos", authMiddleware, (req, res, next) => financialController.getRecibos(req, res, next));
+  router.post("/recibos", authMiddleware, (req, res, next) => financialController.createRecibo(req, res, next));
+  router.patch("/recibos/:id/pago", authMiddleware, (req, res, next) => financialController.registrarPago(req, res, next));
+  router.get("/recibos/:id/comprobante", authMiddleware, (req, res, next) => financialController.getComprobante(req, res, next));
 
-  // Fondo de mantenimiento
-  router.get("/funds", authMiddleware, (req, res, next) => financialController.getFunds(req, res, next));
-  router.post("/funds", authMiddleware, (req, res, next) => financialController.registerFundMovement(req, res, next));
+  // Fondo de Reserva
+  router.get("/fondo/movimientos", authMiddleware, (req, res, next) => financialController.getFondoMovimientos(req, res, next));
+  router.post("/fondo/movimientos", authMiddleware, (req, res, next) => financialController.registrarMovimientoFondo(req, res, next));
 
   // Consumos (agua, luz)
   router.get("/utilities", authMiddleware, (req, res, next) => financialController.getUtilities(req, res, next));
