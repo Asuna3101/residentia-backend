@@ -343,7 +343,7 @@ class RAGService {
       const saldo = await withTimeout(this.fondoService.getSaldo(buildingId), DATA_TIMEOUT_MS, "el módulo financiero");
       const movimientos = await withTimeout(this.fondoService.getMovimientos(buildingId), DATA_TIMEOUT_MS, "el módulo financiero");
       const recientes = movimientos.slice(-5).reverse();
-      const lines = recientes.map((m) => `• ${m.fecha} — ${m.tipo === "aporte" ? "Aporte" : "Retiro"}: S/ ${Number(m.monto).toFixed(2)} (${m.descripcion})`);
+      const lines = recientes.map((m) => `• ${this._formatFecha(m.fecha)} — ${m.tipo === "aporte" ? "Aporte" : "Retiro"}: S/ ${Number(m.monto).toFixed(2)} (${m.descripcion})`);
       const detalle = lines.length > 0 ? `\nÚltimos movimientos:\n${lines.join("\n")}` : "";
       return { answer: `El fondo de reserva tiene un saldo actual de S/ ${saldo.toFixed(2)}.${detalle}`, source: FUENTE, needsReview: false };
     } catch {
@@ -384,6 +384,10 @@ class RAGService {
   _formatRecibo(r) {
     const ESTADO_ES = { paid: "pagado", partial: "pago parcial", overdue: "vencido", pending: "pendiente" };
     return `• Depto ${r.depto} (${r.propietario}): S/ ${Number(r.monto).toFixed(2)} — periodo ${r.periodo} — ${ESTADO_ES[r.estado] || r.estado} (abonado S/ ${Number(r.abonado).toFixed(2)})`;
+  }
+
+  _formatFecha(fecha) {
+    return fecha instanceof Date ? fecha.toISOString().slice(0, 10) : String(fecha).slice(0, 10);
   }
 
   _extractDiasThreshold(message) {
