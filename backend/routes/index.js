@@ -9,13 +9,13 @@ const setupChatbotRoutes     = require("./chatbot.routes");
 const setupComunicadosRoutes = require("./comunicados.routes");
 
 function setupRoutes(app, controllers, middlewares) {
-  const { authMiddleware } = middlewares;
+  const { authMiddleware, requireRole } = middlewares;
 
   // Módulo 1 — Autenticación
-  app.use("/auth", setupAuthRoutes(controllers.authController, authMiddleware));
+  app.use("/auth", setupAuthRoutes(controllers.authController, authMiddleware, requireRole));
 
   // Módulo 2 — Mis Edificios
-  app.use("/buildings", setupBuildingsRoutes(controllers.buildingController, authMiddleware));
+  app.use("/buildings", setupBuildingsRoutes(controllers.buildingController, authMiddleware, requireRole));
 
   // Módulo 3 — Dashboard
   app.use("/dashboard", setupDashboardRoutes(controllers.dashboardController, authMiddleware));

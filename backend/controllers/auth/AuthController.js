@@ -3,9 +3,17 @@
 // No contiene lógica de negocio, solo delegación (OCP)
 const { isNotEmpty, isValidEmail, isValidPassword } = require("../../utils/validators");
 
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  maxAge: 20 * 60 * 60 * 1000, // 20h, igual al expiresIn de JWTService
+};
+
 class AuthController {
-  constructor(authService) {
+  constructor(authService, invitationService) {
     this.authService = authService;
+    this.invitationService = invitationService;
   }
 
   async login(req, res, next) {
@@ -24,43 +32,99 @@ class AuthController {
         });
       }
 
-      const result = await this.authService.login(correo, password);
+      const ip = req.ip;
+      const { token, user } = await this.authService.login(correo, password, ip);
+      res.cookie("token", token, COOKIE_OPTIONS);
+      res.status(200).json({ user });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async logout(req, res) {
+    res.clearCookie("token", { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" });
+    res.status(200).json({ message: "Sesión cerrada" });
+  }
+
+  async invite(req, res, next) {
+    try {
+      const { correo, rol } = req.body;
+
+      if (!isNotEmpty(correo) || !isNotEmpty(rol)) {
+        return res.status(400).json({ error: "Correo y rol son requeridos" });
+      }
+      if (!isValidEmail(correo)) {
+        return res.status(400).json({ error: "El correo no tiene un formato válido" });
+      }
+      if (!["super_admin", "admin"].includes(rol)) {
+        return res.status(400).json({ error: "Rol inválido" });
+      }
+
+      const result = await this.invitationService.createInvitation(correo, rol, req.user.id);
+      res.status(201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async validateInvitation(req, res, next) {
+    try {
+      const { token } = req.query;
+      const result = await this.invitationService.validateInvitation(token);
       res.status(200).json(result);
     } catch (error) {
       next(error);
     }
   }
 
-  async register(req, res, next) {
+  async acceptInvitation(req, res, next) {
     try {
-      const { nombre, apellido, correo, password } = req.body;
+      const { token, nombre, apellido, password } = req.body;
 
-      if (!isNotEmpty(nombre) || !isNotEmpty(apellido) || !isNotEmpty(correo) || !isNotEmpty(password)) {
-        return res.status(400).json({
-          error: "Todos los campos son requeridos",
-        });
+      if (!isNotEmpty(token) || !isNotEmpty(nombre) || !isNotEmpty(apellido) || !isNotEmpty(password)) {
+        return res.status(400).json({ error: "Todos los campos son requeridos" });
       }
-
-      if (!isValidEmail(correo)) {
-        return res.status(400).json({
-          error: "El correo no tiene un formato válido",
-        });
-      }
-
       if (!isValidPassword(password)) {
         return res.status(400).json({
           error: "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número",
         });
       }
 
-      const result = await this.authService.register({
-        nombre,
-        apellido,
-        correo,
-        password,
-      });
+      const user = await this.invitationService.acceptInvitation(token, { nombre, apellido, password });
+      const { token: jwt } = await this.authService.login(user.correo, password, req.ip);
+      res.cookie("token", jwt, COOKIE_OPTIONS);
+      res.status(201).json({ user: this.authService.formatUser(user) });
+    } catch (error) {
+      next(error);
+    }
+  }
 
-      res.status(201).json(result);
+  async forgotPassword(req, res, next) {
+    try {
+      const { correo } = req.body;
+      if (!isNotEmpty(correo) || !isValidEmail(correo)) {
+        return res.status(400).json({ error: "Ingresa un correo electrónico válido" });
+      }
+      const result = await this.authService.requestPasswordReset(correo);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async resetPassword(req, res, next) {
+    try {
+      const { token, newPassword } = req.body;
+      if (!isNotEmpty(token) || !isNotEmpty(newPassword)) {
+        return res.status(400).json({ error: "Token y nueva contraseña son requeridos" });
+      }
+      if (!isValidPassword(newPassword)) {
+        return res.status(400).json({
+          error: "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número",
+        });
+      }
+      const result = await this.authService.resetPassword(token, newPassword);
+      res.status(200).json(result);
     } catch (error) {
       next(error);
     }

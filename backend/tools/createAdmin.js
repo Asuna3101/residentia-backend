@@ -1,5 +1,7 @@
 // tools/createAdmin.js
-// Script pequeño para crear un usuario administrador desde la CLI
+// Script pequeño para crear el primer super_admin desde la CLI.
+// Necesario porque no existe registro público (restricción del módulo de Autenticación):
+// toda cuenta subsiguiente se crea por invitación (POST /auth/invite).
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const Container = require('../utils/container');
@@ -12,12 +14,7 @@ async function run() {
     const apellido = process.env.ADMIN_LASTNAME || '';
     const role = process.env.ADMIN_ROLE || 'super_admin';
 
-    const allowedRoles = [
-      'super_admin',
-      'administrador_edificio',
-      'propietario',
-      'residente',
-    ];
+    const allowedRoles = ['super_admin', 'admin'];
 
     if (!allowedRoles.includes(role)) {
       console.error('ADMIN_ROLE inválido. Valores permitidos:', allowedRoles.join(', '));
