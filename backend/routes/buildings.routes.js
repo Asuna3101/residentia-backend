@@ -13,6 +13,7 @@ function setupBuildingsRoutes(buildingController, authMiddleware, requireRole) {
   router.post("/", authMiddleware, requireRole("super_admin"), (req, res, next) => buildingController.create(req, res, next));
 
   router.get("/:id", authMiddleware, (req, res, next) => buildingController.getById(req, res, next));
+  router.get("/:id/units", authMiddleware, (req, res, next) => buildingController.getUnits(req, res, next));
   router.put("/:id", authMiddleware, (req, res, next) => buildingController.update(req, res, next));
   router.patch("/:id/deactivate", authMiddleware, (req, res, next) => buildingController.deactivate(req, res, next));
   router.post("/:id/select", authMiddleware, (req, res, next) => buildingController.selectActive(req, res, next));

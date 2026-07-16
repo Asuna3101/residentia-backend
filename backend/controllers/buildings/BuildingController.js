@@ -67,6 +67,15 @@ class BuildingController {
       next(error);
     }
   }
+
+  async getUnits(req, res, next) {
+    try {
+      const units = await this.buildingService.getUnits(req.params.id, req.user);
+      res.status(200).json({ units });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = BuildingController;

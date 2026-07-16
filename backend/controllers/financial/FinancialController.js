@@ -44,8 +44,8 @@ class FinancialController {
 
   async getUtilities(req, res, next) {
     try {
-      const utilities = await this.consumosService.getAll(req.headers["x-building-id"]);
-      res.status(200).json({ utilities });
+      const result = await this.consumosService.getAll(req.headers["x-building-id"], req.query);
+      res.status(200).json(result);
     } catch (error) { next(error); }
   }
 
@@ -56,17 +56,41 @@ class FinancialController {
     } catch (error) { next(error); }
   }
 
+  async updateUtility(req, res, next) {
+    try {
+      const utility = await this.consumosService.update(
+        req.headers["x-building-id"],
+        req.params.id,
+        req.body,
+        req.user.id
+      );
+      res.status(200).json({ utility });
+    } catch (error) { next(error); }
+  }
+
   async getMaintenance(req, res, next) {
     try {
-      const items = await this.mantenimientosService.getAll(req.headers["x-building-id"]);
-      res.status(200).json({ maintenance: items });
+      const result = await this.mantenimientosService.getAll(req.headers["x-building-id"], req.query);
+      res.status(200).json(result);
     } catch (error) { next(error); }
   }
 
   async createMaintenance(req, res, next) {
     try {
-      const item = await this.mantenimientosService.create(req.headers["x-building-id"], req.body);
-      res.status(201).json({ maintenance: item });
+      const maintenance = await this.mantenimientosService.create(req.headers["x-building-id"], req.body);
+      res.status(201).json({ maintenance });
+    } catch (error) { next(error); }
+  }
+
+  async updateMaintenance(req, res, next) {
+    try {
+      const maintenance = await this.mantenimientosService.update(
+        req.headers["x-building-id"],
+        req.params.id,
+        req.body,
+        req.user.id
+      );
+      res.status(200).json({ maintenance });
     } catch (error) { next(error); }
   }
 }

@@ -13,13 +13,15 @@ function setupFinancialRoutes(financialController, authMiddleware) {
   router.get("/funds", authMiddleware, (req, res, next) => financialController.getFunds(req, res, next));
   router.post("/funds", authMiddleware, (req, res, next) => financialController.registerFundMovement(req, res, next));
 
-  // Consumos (agua, luz, gas)
+  // Consumos (agua, luz)
   router.get("/utilities", authMiddleware, (req, res, next) => financialController.getUtilities(req, res, next));
   router.post("/utilities", authMiddleware, (req, res, next) => financialController.registerUtility(req, res, next));
+  router.put("/utilities/:id", authMiddleware, (req, res, next) => financialController.updateUtility(req, res, next));
 
   // Mantenimientos
   router.get("/maintenance", authMiddleware, (req, res, next) => financialController.getMaintenance(req, res, next));
   router.post("/maintenance", authMiddleware, (req, res, next) => financialController.createMaintenance(req, res, next));
+  router.put("/maintenance/:id", authMiddleware, (req, res, next) => financialController.updateMaintenance(req, res, next));
 
   return router;
 }
