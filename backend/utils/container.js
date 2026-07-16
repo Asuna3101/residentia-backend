@@ -123,8 +123,9 @@ class Container {
     const consumosService       = new ConsumosService(consumosRepository);
     const mantenimientosService = new MantenimientosService(mantenimientosRepository);
 
-    // Módulo 5 (getAll respaldado por datos semilla — ver ChatRepository/README del Chatbot)
-    const delinquencyService = new DelinquencyService(deudaRepository);
+    // Módulo 5 — Gestión de Morosidad (repositorio propio `deudas`, ADR-MOR-03).
+    // emailClient se reutiliza para recordatorios (RF06 / ADR-MOR-05), mismo Circuit Breaker que Auth.
+    const delinquencyService = new DelinquencyService(deudaRepository, emailClient);
 
     // Módulo 6 (ReservasService usa Redis para lock distribuido; getAll respaldado por datos semilla)
     const espaciosService      = new EspaciosService(buildingRepository);
