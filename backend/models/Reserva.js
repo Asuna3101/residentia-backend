@@ -13,6 +13,18 @@ const reserva = sequelize.define("reservas", {
     type: DataTypes.STRING(100),
     allowNull: false,
   },
+  // FK hacia common_areas (Fase 1 del Módulo 6). La columna "area" (string)
+  // se conserva intacta: es la que lee el Chatbot RAG (Módulo 7, ADR-RAG-02).
+  areaId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+  },
+  // Fase 1: texto libre capturado en el formulario (ej. "Apto 305"), no FK
+  // hacia units — el frontend no tiene selector contra el maestro de unidades.
+  unidadId: {
+    type: DataTypes.STRING(150),
+    allowNull: true,
+  },
   area: {
     type: DataTypes.STRING(100),
     allowNull: false,
