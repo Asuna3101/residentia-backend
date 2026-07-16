@@ -71,6 +71,11 @@ function classify(message) {
 
   if (isResumen && isMorosidad) return { intent: "resumen_morosidad", entity };
   if (isResumen && isPagos) return { intent: "resumen_pagos", entity };
+  // Igual que abajo con isFondo/isReservas: "resumen del fondo de reserva"
+  // contiene "reserva", así que sin esta prioridad caería en resumen_reservas.
+  // No existe un intent "resumen_fondo" propio (el saldo del fondo ya es un
+  // valor agregado único, no requiere una variante de resumen aparte).
+  if (isResumen && isFondo) return { intent: "consulta_fondo", entity };
   if (isResumen && isReservas) return { intent: "resumen_reservas", entity };
   // isFondo se evalúa antes que isReservas: "fondo de reserva" contiene la
   // palabra "reserva" y sin esta prioridad se clasificaría como consulta_reservas.

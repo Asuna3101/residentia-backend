@@ -60,6 +60,8 @@ async function seedFinancial(buildingId) {
   const units = await unitRepository.findByBuilding(buildingId);
   const unitByNumero = Object.fromEntries(units.map((u) => [u.numero, u.id]));
 
+  // ADVERTENCIA: esto borra TODOS los recibos/fondo_movimientos del buildingId dado,
+  // no solo datos de demo — no correr este script contra un edificio con datos reales.
   await pool.query("DELETE FROM recibos WHERE building_id = $1", [buildingId]);
   await pool.query("DELETE FROM fondo_movimientos WHERE building_id = $1", [buildingId]);
 
