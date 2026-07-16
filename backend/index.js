@@ -7,6 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const sequelize = require("./config/database");
+const pool = require("./db/pool");
 const Container = require("./utils/container");
 const setupRoutes = require("./routes/index");
 
@@ -42,13 +43,25 @@ setupRoutes(app, container.getControllers(), middlewares);
 // Manejador de errores global (SRP)
 app.use(middlewares.errorHandler);
 
-// Ruta de salud para verificar que el servidor está activo
-app.get("/health", (req, res) => {
-  res.status(200).json({
-    status: "OK",
-    service: "ResidentIA API",
-    timestamp: new Date().toISOString(),
-  });
+// Ruta de salud — TACT-01 (Disponibilidad): verifica la conexión real a PostgreSQL,
+// no solo que el proceso Express esté vivo.
+app.get("/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.status(200).json({
+      status: "OK",
+      service: "ResidentIA API",
+      database: "connected",
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: "ERROR",
+      service: "ResidentIA API",
+      database: "disconnected",
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 // Iniciar servidor

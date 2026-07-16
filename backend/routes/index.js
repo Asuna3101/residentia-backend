@@ -7,6 +7,7 @@ const setupDelinquencyRoutes = require("./delinquency.routes");
 const setupAreasRoutes       = require("./areas.routes");
 const setupChatbotRoutes     = require("./chatbot.routes");
 const setupComunicadosRoutes = require("./comunicados.routes");
+const setupDevCircuitBreakerRoutes = require("./devCircuitBreaker.routes");
 
 function setupRoutes(app, controllers, middlewares) {
   const { authMiddleware, requireRole } = middlewares;
@@ -34,6 +35,11 @@ function setupRoutes(app, controllers, middlewares) {
 
   // Módulo 8 — Comunicados con IA
   app.use("/comunicados", setupComunicadosRoutes(controllers.comunicadosController, authMiddleware));
+
+  // Demo del Circuit Breaker (0.8.6) — solo fuera de producción
+  if (process.env.NODE_ENV !== "production") {
+    app.use("/dev/email-provider", setupDevCircuitBreakerRoutes());
+  }
 
   // Manejador de errores global
   app.use(middlewares.errorHandler);

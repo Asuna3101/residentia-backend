@@ -4,11 +4,15 @@
 // Ver también 0.8.6 (tema individual de Circuit Breaker).
 const CircuitBreaker = require("opossum");
 const devEmailProvider = require("./devEmailProvider");
+const flakyEmailProvider = require("./flakyEmailProvider");
 
 function resolveProvider() {
   switch (process.env.EMAIL_PROVIDER) {
     // Punto de extensión: agregar aquí "resend" / "sendgrid" / "smtp" con sus propias
     // credenciales cuando el equipo tenga un proveedor real configurado.
+    case "flaky-demo":
+      // Solo para la demo del Circuit Breaker (0.8.6) — ver routes/devCircuitBreaker.routes.js
+      return flakyEmailProvider;
     case "dev":
     default:
       return devEmailProvider;
@@ -32,6 +36,10 @@ breaker.fallback((message) => {
   console.warn("⚠ Circuit Breaker abierto/timeout: correo encolado para reintento ->", message.to);
   return { queued: true };
 });
+
+breaker.on("open", () => console.log("[CB] OPEN — rechazando llamadas al proveedor de email"));
+breaker.on("halfOpen", () => console.log("[CB] HALF-OPEN — probando una llamada de prueba"));
+breaker.on("close", () => console.log("[CB] CLOSED — proveedor de email recuperado"));
 
 async function sendEmail(message) {
   return breaker.fire(message);
