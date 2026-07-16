@@ -17,13 +17,15 @@ const { withTimeout } = require("../../utils/withTimeout");
 
 const DATA_TIMEOUT_MS = 4000;
 const OPENAI_TIMEOUT_MS = 8000;
-const FOLLOW_UP_INTENTS = ["consulta_morosidad", "consulta_reservas"];
+const FOLLOW_UP_INTENTS = ["consulta_morosidad", "consulta_reservas", "consulta_pagos"];
 
 class RAGService {
-  constructor(chatRepository, delinquencyService, reservasService) {
+  constructor(chatRepository, delinquencyService, reservasService, recibosService, fondoService) {
     this.chatRepository = chatRepository;
     this.delinquencyService = delinquencyService;
     this.reservasService = reservasService;
+    this.recibosService = recibosService;
+    this.fondoService = fondoService;
     this.openaiApiKey = process.env.OPENAI_API_KEY;
     this.openaiModel = process.env.OPENAI_MODEL || "gpt-4o-mini";
   }
@@ -66,6 +68,15 @@ class RAGService {
         break;
       case "resumen_reservas":
         result = await this._handleResumenReservas(buildingId);
+        break;
+      case "consulta_pagos":
+        result = await this._handleConsultaPagos(buildingId, entity, question);
+        break;
+      case "resumen_pagos":
+        result = await this._handleResumenPagos(buildingId);
+        break;
+      case "consulta_fondo":
+        result = await this._handleConsultaFondo(buildingId);
         break;
       case "consulta_documento":
         result = await this._handleConsultaDocumento(buildingId, question);
@@ -153,9 +164,9 @@ class RAGService {
 
   _handleSaludo() {
     return {
-      answer: "¡Hola! Soy el asistente virtual del edificio. Puedo ayudarte a consultar morosidad y estado " +
-        "financiero, reservas de áreas comunes, y documentos como el reglamento interno o actas. " +
-        "¿En qué puedo ayudarte?",
+      answer: "¡Hola! Soy el asistente virtual del edificio. Puedo ayudarte a consultar morosidad, " +
+        "pagos/recibos y el fondo de reserva, reservas de áreas comunes, y documentos como el reglamento " +
+        "interno o actas. ¿En qué puedo ayudarte?",
       source: null,
       needsReview: false,
     };
@@ -164,8 +175,8 @@ class RAGService {
   _handleDesconocido() {
     return {
       answer: "No cuento con información suficiente para responder esa consulta. Puedo ayudarte con " +
-        "morosidad, reservas de áreas comunes o documentos del edificio (reglamento, actas, comunicados). " +
-        "¿Podrías reformular tu pregunta?",
+        "morosidad, pagos/recibos, el fondo de reserva, reservas de áreas comunes o documentos del " +
+        "edificio (reglamento, actas, comunicados). ¿Podrías reformular tu pregunta?",
       source: null,
       needsReview: true,
     };
@@ -275,6 +286,71 @@ class RAGService {
     }
   }
 
+  async _handleConsultaPagos(buildingId, entity, rawMessage) {
+    const FUENTE = "Base de datos: módulo financiero (recibos)";
+    try {
+      const recibos = await withTimeout(this.recibosService.getAll(buildingId), DATA_TIMEOUT_MS, "el módulo financiero");
+
+      if (entity) {
+        const delUnidad = recibos.filter((r) => r.depto === entity);
+        if (delUnidad.length === 0) {
+          return {
+            answer: `No hay datos disponibles: no encontré recibos registrados para "${entity}".`,
+            source: FUENTE, needsReview: false,
+          };
+        }
+        const lines = delUnidad.map((r) => this._formatRecibo(r));
+        return { answer: `Encontré lo siguiente:\n${lines.join("\n")}`, source: FUENTE, needsReview: false };
+      }
+
+      const pendientes = recibos.filter((r) => r.estado !== "paid");
+      if (pendientes.length === 0) {
+        return { answer: "No hay datos disponibles: no hay recibos pendientes o vencidos registrados.", source: FUENTE, needsReview: false };
+      }
+      const top = pendientes.slice(0, 8);
+      const lines = top.map((r) => this._formatRecibo(r));
+      const extra = pendientes.length > top.length ? `\n…y ${pendientes.length - top.length} más.` : "";
+      return { answer: `Recibos pendientes o vencidos:\n${lines.join("\n")}${extra}`, source: FUENTE, needsReview: false };
+    } catch {
+      return { answer: "No pude consultar el módulo financiero (recibos) en este momento. Intenta nuevamente en unos segundos.", source: null, needsReview: true };
+    }
+  }
+
+  async _handleResumenPagos(buildingId) {
+    const FUENTE = "Base de datos: módulo financiero (recibos)";
+    try {
+      const recibos = await withTimeout(this.recibosService.getAll(buildingId), DATA_TIMEOUT_MS, "el módulo financiero");
+      if (recibos.length === 0) {
+        return { answer: "No hay datos disponibles: no hay recibos registrados.", source: FUENTE, needsReview: false };
+      }
+      const facturado = recibos.reduce((sum, r) => sum + Number(r.monto), 0);
+      const recaudado = recibos.reduce((sum, r) => sum + Number(r.abonado), 0);
+      const porEstado = { paid: 0, partial: 0, overdue: 0, pending: 0 };
+      for (const r of recibos) porEstado[r.estado] = (porEstado[r.estado] || 0) + 1;
+      return {
+        answer: `Resumen de pagos: S/ ${recaudado.toFixed(2)} recaudados de S/ ${facturado.toFixed(2)} facturados. ` +
+          `Pagados: ${porEstado.paid}, parciales: ${porEstado.partial}, vencidos: ${porEstado.overdue}, pendientes: ${porEstado.pending}.`,
+        source: FUENTE, needsReview: false,
+      };
+    } catch {
+      return { answer: "No pude generar el resumen de pagos porque el módulo financiero no respondió a tiempo.", source: null, needsReview: true };
+    }
+  }
+
+  async _handleConsultaFondo(buildingId) {
+    const FUENTE = "Base de datos: módulo financiero (fondo de reserva)";
+    try {
+      const saldo = await withTimeout(this.fondoService.getSaldo(buildingId), DATA_TIMEOUT_MS, "el módulo financiero");
+      const movimientos = await withTimeout(this.fondoService.getMovimientos(buildingId), DATA_TIMEOUT_MS, "el módulo financiero");
+      const recientes = movimientos.slice(-5).reverse();
+      const lines = recientes.map((m) => `• ${m.fecha} — ${m.tipo === "aporte" ? "Aporte" : "Retiro"}: S/ ${Number(m.monto).toFixed(2)} (${m.descripcion})`);
+      const detalle = lines.length > 0 ? `\nÚltimos movimientos:\n${lines.join("\n")}` : "";
+      return { answer: `El fondo de reserva tiene un saldo actual de S/ ${saldo.toFixed(2)}.${detalle}`, source: FUENTE, needsReview: false };
+    } catch {
+      return { answer: "No pude consultar el fondo de reserva en este momento. Intenta nuevamente en unos segundos.", source: null, needsReview: true };
+    }
+  }
+
   async _handleConsultaDocumento(buildingId, rawMessage) {
     try {
       const matches = await withTimeout(
@@ -303,6 +379,11 @@ class RAGService {
   _formatDeuda(d) {
     const estado = d.estado === "pendiente" ? `pendiente, ${d.diasAtraso} días de atraso` : "pagado";
     return `• ${d.residente} (Unidad ${d.unidad}): $${Number(d.monto).toFixed(2)} — periodo ${d.periodo} — ${estado}`;
+  }
+
+  _formatRecibo(r) {
+    const ESTADO_ES = { paid: "pagado", partial: "pago parcial", overdue: "vencido", pending: "pendiente" };
+    return `• Depto ${r.depto} (${r.propietario}): S/ ${Number(r.monto).toFixed(2)} — periodo ${r.periodo} — ${ESTADO_ES[r.estado] || r.estado} (abonado S/ ${Number(r.abonado).toFixed(2)})`;
   }
 
   _extractDiasThreshold(message) {
