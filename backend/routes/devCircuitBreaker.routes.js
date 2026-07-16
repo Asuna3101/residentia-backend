@@ -2,6 +2,7 @@
 // Solo para exposición/demo: no requiere sesión, no forma parte de ningún módulo funcional,
 // y no se registra si NODE_ENV=production (ver routes/index.js).
 const express = require("express");
+const cors = require("cors");
 const flakyEmailProvider = require("../services/email/flakyEmailProvider");
 const emailClient = require("../services/email/emailClient");
 
@@ -23,6 +24,10 @@ function breakerState() {
 
 function setupDevCircuitBreakerRoutes() {
   const router = express.Router();
+
+  // CORS permisivo solo para esta demo (sin sesión, sin datos sensibles) — permite abrir
+  // el dashboard en 0.8.6/demo/index.html sin depender del origin del frontend real.
+  router.use(cors({ origin: true }));
 
   router.get("/status", (req, res) => {
     res.status(200).json(breakerState());
