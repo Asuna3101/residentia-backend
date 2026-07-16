@@ -21,6 +21,8 @@ const AuditLogRepository          = require("../repositories/AuditLogRepository"
 const ChatRepository          = require("../repositories/ChatRepository");
 const DeudaRepository         = require("../repositories/DeudaRepository");
 const ReservaRepository       = require("../repositories/ReservaRepository");
+const CommonAreaRepository    = require("../repositories/CommonAreaRepository");
+const CocheraRepository       = require("../repositories/CocheraRepository");
 const ConsumosRepository      = require("../repositories/financial/ConsumosRepository");
 const MantenimientosRepository = require("../repositories/financial/MantenimientosRepository");
 const RecibosRepository       = require("../repositories/financial/RecibosRepository");
@@ -94,6 +96,8 @@ class Container {
     const chatRepository     = new ChatRepository(ChatMessageModel, ChatDocumentModel);
     const deudaRepository    = new DeudaRepository(DeudaModel);
     const reservaRepository  = new ReservaRepository(ReservaModel);
+    const commonAreaRepository = new CommonAreaRepository();
+    const cocheraRepository    = new CocheraRepository();
     const consumosRepository       = new ConsumosRepository();
     const mantenimientosRepository = new MantenimientosRepository();
     const recibosRepository       = new RecibosRepository();
@@ -102,6 +106,7 @@ class Container {
     this.repositories = {
       userRepository, buildingRepository, invitationRepository, buildingAssignmentRepository,
       unitRepository, auditLogRepository, chatRepository, deudaRepository, reservaRepository,
+      commonAreaRepository, cocheraRepository,
       consumosRepository, mantenimientosRepository, recibosRepository, fondoRepository,
     };
 
@@ -133,10 +138,11 @@ class Container {
     // emailClient se reutiliza para recordatorios (RF06 / ADR-MOR-05), mismo Circuit Breaker que Auth.
     const delinquencyService = new DelinquencyService(deudaRepository, emailClient);
 
-    // Módulo 6 (ReservasService usa Redis para lock distribuido; getAll respaldado por datos semilla)
-    const espaciosService      = new EspaciosService(buildingRepository);
-    const disponibilidadService = new DisponibilidadService(buildingRepository);
-    const reservasService      = new ReservasService(reservaRepository, redis);
+    // Módulo 6 (ReservasService usa Redis para lock distribuido; getAll/findByArea
+    // siguen respaldando la lectura del Chatbot RAG sobre el modelo Sequelize)
+    const espaciosService      = new EspaciosService(commonAreaRepository, cocheraRepository);
+    const disponibilidadService = new DisponibilidadService(commonAreaRepository, reservaRepository, redis);
+    const reservasService      = new ReservasService(reservaRepository, redis, commonAreaRepository, disponibilidadService);
 
     // Módulo 7 — motor RAG local (sin LLM externo), historial persistido en Postgres
     const ragService = new RAGService(chatRepository, delinquencyService, reservasService);
